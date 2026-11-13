@@ -60,6 +60,8 @@ export interface Cumulative {
   plays: Float64Array
   active: Float64Array
   downtime: Float64Array
+  /** Hours the EGM was offline (no communication) per day, cumulative. */
+  commsDown: Float64Array
   stride: number
 }
 
@@ -76,6 +78,8 @@ export interface Dataset {
   calls: Call[]
   callsByEgm: Call[][]
   cum: Cumulative
+  /** Minutes since each EGM last communicated, at the data end. Under the offline threshold = online. */
+  lastCommMin: Float32Array
   /** Site float per week index (weeks counted from the data start). */
   floatBySite: Float32Array[]
 }

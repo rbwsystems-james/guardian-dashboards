@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   downtimeHours,
+  fleetStatus,
   ftfr,
   isFirstTimeFix,
   isFtfrEligible,
@@ -89,5 +90,14 @@ describe('open calls and change', () => {
   it('period-over-period change', () => {
     expect(pctChange(110, 100)).toBeCloseTo(0.1, 10)
     expect(pctChange(50, 0)).toBeNull()
+  })
+  it('fleet status: red above 20% offline, amber above 10%, otherwise green', () => {
+    expect(fleetStatus(0, 10, 20, 10)).toBe('green')
+    expect(fleetStatus(1, 10, 20, 10)).toBe('green') // exactly 10% is not "more than 10%"
+    expect(fleetStatus(11, 100, 20, 10)).toBe('amber')
+    expect(fleetStatus(2, 10, 20, 10)).toBe('amber') // exactly 20% is not "more than 20%"
+    expect(fleetStatus(21, 100, 20, 10)).toBe('red')
+    expect(fleetStatus(3, 10, 20, 10)).toBe('red')
+    expect(fleetStatus(0, 0, 20, 10)).toBe('green')
   })
 })

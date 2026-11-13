@@ -24,6 +24,14 @@ export const theme = {
   good: '#1f9d6b',
   alert: '#d64545',
   target: '#e08a00',
+  /** Status colours (fill / readable text / tint) for the fleet grids. */
+  warn: '#e08a00',
+  goodInk: '#15744f',
+  warnInk: '#8f5400',
+  alertInk: '#b32424',
+  goodBg: '#e7f5ee',
+  warnBg: '#fcf0d9',
+  alertBg: '#fbe8e8',
   grid: '#eceef2',
   // Colour-blind-safe categorical palette (Okabe–Ito based)
   categorical: ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '#56b4e9', '#d55e00'],

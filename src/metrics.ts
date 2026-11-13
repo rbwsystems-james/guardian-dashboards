@@ -117,3 +117,16 @@ export function median(xs: readonly number[]): number | null {
   const m = s.length >> 1
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
+
+export type FleetStatus = 'green' | 'amber' | 'red'
+
+/**
+ * Red when more than `redPct`% of machines are offline, amber when more than `amberPct`%, otherwise green.
+ * Integer maths, so exactly 20% (or 10%) never tips over on a floating-point rounding error.
+ */
+export function fleetStatus(offline: number, total: number, redPct: number, amberPct: number): FleetStatus {
+  if (total <= 0) return 'green'
+  if (offline * 100 > redPct * total) return 'red'
+  if (offline * 100 > amberPct * total) return 'amber'
+  return 'green'
+}

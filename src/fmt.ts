@@ -17,3 +17,17 @@ export const num1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('en-
 export const pct1 = (v: number) => `${v.toFixed(1)}%`
 export const pct2 = (v: number) => `${v.toFixed(2)}%`
 export const signedPct = (v: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`
+
+/** Elapsed minutes as "<1 min", "42 min", "3 h 5 min", "2 d 4 h". */
+export function sinceMin(min: number): string {
+  if (min < 1) return '<1 min'
+  if (min < 60) return `${Math.floor(min)} min`
+  if (min < 1440) {
+    const h = Math.floor(min / 60)
+    const m = Math.floor(min - h * 60)
+    return m ? `${h} h ${m} min` : `${h} h`
+  }
+  const d = Math.floor(min / 1440)
+  const h = Math.floor((min - d * 1440) / 60)
+  return h ? `${d} d ${h} h` : `${d} d`
+}

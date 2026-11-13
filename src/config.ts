@@ -54,6 +54,21 @@ export const CONFIG = {
     chronicAssetsPerYear: 4,
   },
 
+  /** Fleet status (Sites/EGMs tab). */
+  fleet: {
+    /** An EGM with no communication for this many minutes counts as offline. */
+    OFFLINE_AFTER_MIN: 15,
+    /** A group is red when more than this % of its EGMs are offline, amber above the lower figure. */
+    RED_OFFLINE_PCT: 20,
+    AMBER_OFFLINE_PCT: 10,
+    /** Per operator (index into names.operators): share of EGMs offline at the data end. */
+    nowOffline: [0.04, 0.075, 0.125, 0.24],
+    /** Share of those offline EGMs that sit in whole-site outages; the rest are single machines. */
+    siteOutageShare: 0.55,
+    /** Per operator: long-run share of EGM time spent offline. */
+    histOffline: [0.02, 0.035, 0.05, 0.085],
+  },
+
   names: {
     companies: ['Northwind Gaming Co.', 'Harbor Light Entertainment'],
     operators: ['Northwind Central', 'Northwind West', 'Harbor Light East', 'Harbor Light South'],

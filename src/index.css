@@ -16,6 +16,13 @@
   --color-good: var(--c-good);
   --color-alert: var(--c-alert);
   --color-target: var(--c-target);
+  --color-warn: var(--c-warn);
+  --color-good-ink: var(--c-good-ink);
+  --color-warn-ink: var(--c-warn-ink);
+  --color-alert-ink: var(--c-alert-ink);
+  --color-good-bg: var(--c-good-bg);
+  --color-warn-bg: var(--c-warn-bg);
+  --color-alert-bg: var(--c-alert-bg);
 }
 
 html,
@@ -47,4 +54,22 @@ button {
   background: #c9ccd3;
   border-radius: 6px;
   border: 2px solid var(--c-page-bg);
+}
+
+/* Soft fade when the Sites/EGMs grid changes level. */
+@keyframes fleet-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.fleet-in {
+  animation: fleet-in 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fleet-in {
+    animation: none;
+  }
 }

@@ -285,6 +285,7 @@ export function generateDataset(seed: number = CONFIG.SEED): Dataset {
     plays: new Float64Array(egms.length * stride),
     active: new Float64Array(egms.length * stride),
     downtime: new Float64Array(egms.length * stride),
+    commsDown: new Float64Array(egms.length * stride),
     stride,
   }
   const doy = (d: number) => {
@@ -340,7 +341,92 @@ export function generateDataset(seed: number = CONFIG.SEED): Dataset {
     return arr
   })
 
-  return { companies, operators, regions, sites, egms, games, dimensions: makeDimensions(), categories: N.issueCategories.map((c) => c.name), technicians, calls, callsByEgm, cum, floatBySite }
+  const lastCommMin = generateComms(seed, operators, regions, sites, egms, cum)
+
+  return { companies, operators, regions, sites, egms, games, dimensions: makeDimensions(), categories: N.issueCategories.map((c) => c.name), technicians, calls, callsByEgm, cum, lastCommMin, floatBySite }
+}
+
+/**
+ * Communications status: who is offline at the data end, and a daily offline-hours history.
+ * Uses its own PRNG so the money and service data above are unaffected by this module.
+ */
+function generateComms(seed: number, operators: Operator[], regions: Region[], sites: Site[], egms: Egm[], cum: Cumulative): Float32Array {
+  const F = CONFIG.fleet
+  const rng = new Rng((seed ^ 0x5bd1e995) >>> 0)
+  const last = N_DAYS - 1
+  const live = (id: number) => egms[id].installIdx <= last && egms[id].removeIdx >= last
+  const opOf = (s: Site) => regions[s.regionId].operatorId
+  const lastCommMin = new Float32Array(egms.length)
+
+  // Time since last comms for an offline EGM: mostly minutes to hours, with a long tail of days.
+  const outageMin = () => {
+    const u = rng.next()
+    if (u < 0.5) return rng.range(F.OFFLINE_AFTER_MIN + 1, 180)
+    if (u < 0.82) return rng.range(180, 1440)
+    if (u < 0.96) return rng.range(1440, 7 * 1440)
+    return rng.range(7 * 1440, 30 * 1440)
+  }
+
+  // Current status: whole-site outages first, then single machines, until each operator's target share is met.
+  for (const op of operators) {
+    const opSites = rng.shuffle(sites.filter((s) => opOf(s) === op.id))
+    const liveOf = (s: Site) => s.egmIds.filter(live)
+    const total = opSites.reduce((a, s) => a + liveOf(s).length, 0)
+    const goal = F.nowOffline[op.id] * total
+    let off = 0
+    const down = new Set<number>()
+    for (const s of opSites) {
+      if (off >= goal * F.siteOutageShare) break
+      const ids = liveOf(s)
+      if (!ids.length) continue
+      const since = outageMin()
+      for (const id of ids) lastCommMin[id] = since + rng.range(0, 25)
+      down.add(s.id)
+      off += ids.length
+    }
+    const rest = rng.shuffle(opSites.filter((s) => !down.has(s.id)).flatMap(liveOf))
+    for (const id of rest) {
+      if (off < goal) {
+        lastCommMin[id] = outageMin()
+        off++
+      } else {
+        lastCommMin[id] = 0.3 + rng.next() ** 2 * 9
+      }
+    }
+  }
+
+  // History: site-wide and single-machine outages scaled per operator, with some sites and machines worse than others.
+  const siteFactor = sites.map(() => Math.min(3, rng.lognormal(0, 0.55)))
+  const egmFactor = egms.map(() => Math.min(5, rng.lognormal(0, 0.8)))
+  const dayHours = new Float32Array(egms.length * N_DAYS)
+  for (const s of sites) {
+    const f = F.histOffline[opOf(s)]
+    const pSite = Math.min(0.9, f * 0.94 * siteFactor[s.id])
+    for (let d = 0; d < N_DAYS; d++) {
+      const siteH = rng.next() < pSite ? rng.range(2, 20) : 0
+      for (const id of s.egmIds) {
+        const e = egms[id]
+        if (d < e.installIdx || d > e.removeIdx) continue
+        const ownH = rng.next() < Math.min(0.9, f * egmFactor[id]) ? Math.min(24, rng.lognormal(Math.log(6), 0.9)) : 0
+        dayHours[id * N_DAYS + d] = Math.min(24, Math.max(siteH, ownH) + 0.3 * Math.min(siteH, ownH))
+      }
+    }
+  }
+  // Keep history consistent with the current status: an EGM dark since T was offline for the days up to the data end.
+  for (const e of egms) {
+    if (!live(e.id) || lastCommMin[e.id] < F.OFFLINE_AFTER_MIN) continue
+    let remaining = Math.min(lastCommMin[e.id] / 60, 21 * 24)
+    for (let d = last; d >= 0 && remaining > 0; d--) {
+      const h = Math.min(24, remaining)
+      dayHours[e.id * N_DAYS + d] = Math.max(dayHours[e.id * N_DAYS + d], h)
+      remaining -= h
+    }
+  }
+  for (const e of egms) {
+    const base = e.id * cum.stride
+    for (let d = 0; d < N_DAYS; d++) cum.commsDown[base + d + 1] = cum.commsDown[base + d] + dayHours[e.id * N_DAYS + d]
+  }
+  return lastCommMin
 }
 
 export { DIM_KEYS }

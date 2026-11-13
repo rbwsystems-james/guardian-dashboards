@@ -1,4 +1,5 @@
 import { Header } from './header/Header'
+import { Fleet } from './pages/Fleet'
 import { Performance } from './pages/Performance'
 import { Service } from './pages/Service'
 import { Shell } from './shell/Shell'
@@ -9,7 +10,9 @@ export default function App() {
   return (
     <Shell>
       <Header state={state} />
-      <div className="px-4 pb-6 pt-2.5">{state.route === 'service' ? <Service state={state} /> : <Performance state={state} />}</div>
+      <div className="px-4 pb-6 pt-2.5">
+        {state.route === 'service' ? <Service state={state} /> : state.route === 'sites' ? <Fleet state={state} /> : <Performance state={state} />}
+      </div>
     </Shell>
   )
 }

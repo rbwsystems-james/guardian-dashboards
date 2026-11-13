@@ -514,4 +514,174 @@ export const getTechnicians = (f: Filters, p: ResolvedPeriod): TechRow[] =>
       .sort((a, b) => b.closed - a.closed)
   })
 
+// ---- Sites / EGMs (fleet status) -----------------------------------------------------------
+
+/** This tab drills down through Operator → Site → machine itself, so it honours only Company and Region. */
+const fleetFilters = (f: Filters): Filters => ({ co: f.co, op: [], reg: f.reg, site: [] })
+
+export type FleetStatus = M.FleetStatus
+export const fleetStatusFor = (offline: number, total: number): FleetStatus =>
+  M.fleetStatus(offline, total, CONFIG.fleet.RED_OFFLINE_PCT, CONFIG.fleet.AMBER_OFFLINE_PCT)
+
+const isOnline = (id: number) => getDataset().lastCommMin[id] < CONFIG.fleet.OFFLINE_AFTER_MIN
+
+/** EGMs installed and in scope at the data end (the live fleet). */
+function liveEgms(f: Filters): number[] {
+  const ds = getDataset()
+  return getScope(fleetFilters(f)).egmIds.filter((id) => ds.egms[id].installIdx <= LAST_IDX && ds.egms[id].removeIdx >= LAST_IDX)
+}
+
+const operatorOfSite = (siteId: number) => {
+  const ds = getDataset()
+  return ds.regions[ds.sites[siteId].regionId].operatorId
+}
+
+export interface FleetStats {
+  egms: number
+  online: number
+  offline: number
+  /** Current share of EGMs online (0–100). */
+  pctOnline: number | null
+  /** Average share of EGM time offline over the selected period (0–100). */
+  avgOffline: number | null
+  status: FleetStatus
+}
+
+function offlinePct(ids: readonly number[], a: number, b: number): number | null {
+  const { cum } = getDataset()
+  const st = cum.stride
+  let down = 0
+  let days = 0
+  for (const id of ids) {
+    down += cum.commsDown[id * st + b + 1] - cum.commsDown[id * st + a]
+    days += cum.active[id * st + b + 1] - cum.active[id * st + a]
+  }
+  return days > 0 ? (down / (days * 24)) * 100 : null
+}
+
+function fleetStats(ids: readonly number[], p: Span): FleetStats {
+  const online = ids.filter(isOnline).length
+  const offline = ids.length - online
+  return {
+    egms: ids.length,
+    online,
+    offline,
+    pctOnline: ids.length ? (online / ids.length) * 100 : null,
+    avgOffline: offlinePct(ids, p.start, p.end),
+    status: fleetStatusFor(offline, ids.length),
+  }
+}
+
+export interface OperatorRow extends FleetStats { id: number; name: string; company: string; sites: number }
+export const getFleetOperators = (f: Filters, p: ResolvedPeriod): OperatorRow[] =>
+  memo('fleetops', fleetFilters(f), p, '', () => {
+    const ds = getDataset()
+    const byOp = new Map<number, number[]>()
+    for (const id of liveEgms(f)) {
+      const op = operatorOfSite(ds.egms[id].siteId)
+      byOp.set(op, [...(byOp.get(op) ?? []), id])
+    }
+    return ds.operators
+      .filter((o) => byOp.has(o.id))
+      .map((o) => {
+        const ids = byOp.get(o.id)!
+        return { id: o.id, name: o.name, company: ds.companies[o.companyId].name, sites: new Set(ids.map((id) => ds.egms[id].siteId)).size, ...fleetStats(ids, p) }
+      })
+  })
+
+export interface SiteFleetRow extends FleetStats { id: number; name: string; region: string; type: string }
+export const getFleetSites = (f: Filters, p: ResolvedPeriod, operatorId: number): SiteFleetRow[] =>
+  memo('fleetsites', fleetFilters(f), p, String(operatorId), () => {
+    const ds = getDataset()
+    const bySite = new Map<number, number[]>()
+    for (const id of liveEgms(f)) {
+      const s = ds.egms[id].siteId
+      if (operatorOfSite(s) === operatorId) bySite.set(s, [...(bySite.get(s) ?? []), id])
+    }
+    return [...bySite.entries()]
+      .map(([siteId, ids]) => {
+        const s = ds.sites[siteId]
+        return { id: siteId, name: s.name, region: ds.regions[s.regionId].name, type: s.type, ...fleetStats(ids, p) }
+      })
+      .sort((a, b) => a.name.localeCompare(b.name))
+  })
+
+export interface MachineRow {
+  id: number
+  asset: string
+  game: string
+  /** Other games on the machine besides the main one. */
+  moreGames: number
+  validator: string
+  online: boolean
+  lastCommMin: number
+  /** Share of the period the machine was online (0–100). */
+  uptime: number | null
+  /** Uptime per trend bucket (0–100), oldest first. */
+  trend: (number | null)[]
+}
+export const getFleetMachines = (f: Filters, p: ResolvedPeriod, siteId: number): MachineRow[] =>
+  memo('fleetegms', fleetFilters(f), p, String(siteId), () => {
+    const ds = getDataset()
+    return liveEgms(f)
+      .filter((id) => ds.egms[id].siteId === siteId)
+      .map((id) => {
+        const e = ds.egms[id]
+        const main = e.gameW.indexOf(Math.max(...e.gameW))
+        const off = (a: number, b: number) => {
+          const v = offlinePct([id], a, b)
+          return v == null ? null : 100 - v
+        }
+        return {
+          id,
+          asset: e.code,
+          game: ds.games[e.gameIds[main]].name,
+          moreGames: e.gameIds.length - 1,
+          validator: ds.dimensions[3].values[e.dims[3]],
+          online: isOnline(id),
+          lastCommMin: ds.lastCommMin[id],
+          uptime: off(p.start, p.end),
+          trend: p.buckets.map((b) => off(b.start, b.end)),
+        }
+      })
+      .sort((a, b) => a.asset.localeCompare(b.asset))
+  })
+
+export interface FleetKpis {
+  egms: number
+  online: number
+  offline: number
+  pctOnline: number | null
+  sites: number
+  sitesAffected: number
+  longestOfflineMin: number | null
+  longestAsset: string | null
+  avgOffline: number | null
+  prevAvgOffline: number | null
+}
+/** Headline figures for whatever the grid is showing: all operators, one operator, or one site. */
+export const getFleetKpis = (f: Filters, p: ResolvedPeriod, operatorId: number | null, siteId: number | null): FleetKpis =>
+  memo('fleetkpis', fleetFilters(f), p, `${operatorId}|${siteId}`, () => {
+    const ds = getDataset()
+    const ids = liveEgms(f).filter((id) => {
+      const s = ds.egms[id].siteId
+      return (siteId == null || s === siteId) && (operatorId == null || operatorOfSite(s) === operatorId)
+    })
+    const offIds = ids.filter((id) => !isOnline(id))
+    const sites = new Set(ids.map((id) => ds.egms[id].siteId))
+    const longest = offIds.reduce<number | null>((m, id) => (m == null || ds.lastCommMin[id] > ds.lastCommMin[m] ? id : m), null)
+    return {
+      egms: ids.length,
+      online: ids.length - offIds.length,
+      offline: offIds.length,
+      pctOnline: ids.length ? ((ids.length - offIds.length) / ids.length) * 100 : null,
+      sites: sites.size,
+      sitesAffected: new Set(offIds.map((id) => ds.egms[id].siteId)).size,
+      longestOfflineMin: longest == null ? null : ds.lastCommMin[longest],
+      longestAsset: longest == null ? null : ds.egms[longest].code,
+      avgOffline: offlinePct(ids, p.start, p.end),
+      prevAvgOffline: p.prev ? offlinePct(ids, p.prev.start, p.prev.end) : null,
+    }
+  })
+
 export { LAST_IDX, N_DAYS }

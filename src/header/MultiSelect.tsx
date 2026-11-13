@@ -42,14 +42,14 @@ export function MultiSelect({ label, allLabel, options, selected, onChange }: Pr
         aria-expanded={open}
         aria-label={label} title={selected.length ? text : allLabel}
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-8 w-[106px] items-center justify-between gap-1 rounded-md border bg-white px-2 text-left text-[13px] ${
+        className={`flex h-8 w-[100px] items-center justify-between gap-1 rounded-md border bg-white px-2 text-left text-[13px] ${
           selected.length ? 'border-primary text-ink' : 'border-line text-muted'
         }`}
       >
-        <span className="min-w-0 flex-1">
-          <span className="text-[10px] uppercase text-faint">{label}</span>
+        <span className="min-w-0 flex-1 pr-1.5">
+          <span className="text-[9px] uppercase tracking-tight text-faint">{label}</span>
         </span>
-        <span className="max-w-[38px] truncate font-medium text-ink">{selected.length ? text : 'All'}</span>
+        <span className="max-w-[30px] truncate font-medium text-ink">{selected.length ? text : 'All'}</span>
         <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5 text-faint" />
       </button>
       {open && (
