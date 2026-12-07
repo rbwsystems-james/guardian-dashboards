@@ -33,7 +33,7 @@ export function Header({ state }: { state: DashState }) {
   const change = (patch: Partial<Filters>) => setFilters(pruneFilters(ds, { ...f, ...patch }))
 
   return (
-    <div ref={root} className="sticky top-0 z-20 border-b border-line bg-page/95 px-4 pb-1.5 pt-2 backdrop-blur">
+    <div ref={root} className="sticky top-0 z-20 border-b border-line bg-page/95 px-4 pb-2 pt-2 backdrop-blur">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <div role="tablist" aria-label="Dashboard" className="flex gap-0.5 rounded-lg bg-[#e1e3e8] p-0.5">
           {TABS.map((t) => {
@@ -73,7 +73,6 @@ export function Header({ state }: { state: DashState }) {
       <div className="mt-2">
         {sites ? <FleetKpiStrip state={state} /> : <KpiStrip filters={f} period={state.resolved} />}
       </div>
-      <p className="-mx-4 -mb-1.5 mt-1.5 bg-[#fff4d6] py-px text-center text-[11px] text-[#7a5b00]">Mockup – synthetic data for layout review only</p>
     </div>
   )
 }
