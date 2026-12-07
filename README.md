@@ -1,6 +1,6 @@
 # Guardian RMS – Route Operator Dashboards (mockup)
 
-Clickable three-tab dashboard mockup (**Performance**, **Service** and **Sites/EGMs**) for a US route operator, shown inside a replica of the Guardian CMS shell with a new selected **Dashboard** menu item. Everything runs on seeded synthetic data; nothing calls a real API.
+Clickable three-tab dashboard mockup (**Performance**, **Service** and **Sites/EGMs**) for a US route operator, built to run inside an iframe in Guardian CMS, which supplies its own side menu (see Embedding below). Everything runs on seeded synthetic data; nothing calls a real API.
 
 Stack: Vite + React 18 + TypeScript, Apache ECharts, Tailwind CSS v4, hash routing, static build.
 
@@ -21,6 +21,16 @@ npm run build      # type-checks, then builds to dist/
 
 `vite.config.ts` reads `BASE_PATH`; the workflow sets it to `/<repo-name>/`, so the repo name is never hard-coded. Hash routing (`#/performance`, `#/service`, `#/sites`) is used because Pages has no SPA fallback.
 
+## Embedding in Guardian CMS
+
+The page has no side menu and fills whatever frame it is given, so it can be dropped into a throwaway iframe:
+
+```html
+<iframe src="https://<owner>.github.io/<repo>/#/performance" style="width:100%;height:100%;border:0" title="Dashboard"></iframe>
+```
+
+Use `#/performance`, `#/service` or `#/sites` to open a given tab. GitHub Pages sends no frame-blocking headers, so embedding works as is; if the host CMS page is served over HTTPS (it should be), keep the iframe URL on HTTPS too. The page has its own header with the tab switcher, so the host only needs to provide the frame. The status bar at the bottom ("Radical Admin - …") is still part of the page.
+
 ## Sharing a view
 
 Period, filters and chart choices live in the URL hash, e.g. `#/service?mode=month&m=2026-09&reg=2&s7=validator`. Copy the address bar to share the exact view; reloading restores it.
@@ -35,7 +45,7 @@ Period, filters and chart choices live in the URL hash, e.g. `#/service?mode=mon
 | Synthetic data generator (seeded) | `src/data/generate.ts` |
 | Data layer charts read from, e.g. `getRevenueTrend(filters, period)` | `src/data/api.ts` |
 | Period / trend-bucket rules | `src/periods.ts` |
-| Guardian shell (sidebar, status bar, logo) | `src/shell/` |
+| Page shell (content pane and status bar) | `src/shell/` |
 | Chart options | `src/charts/options.ts` |
 | Info-icon definitions | `src/defs.ts` |
 | Sites/EGMs tab (operator → site → machine grids) | `src/pages/Fleet.tsx`, `src/components/DataGrid.tsx` |
@@ -59,7 +69,7 @@ To move to real data, replace the internals of `src/data/api.ts` with Guardian A
 - **S3 default.** Raw. **S7 default.** Per 100 EGMs, as specified.
 - **Pie (S4).** Subtitle states the share of all calls the top 5 cover; “Other” is excluded.
 - **Chart interactions.** The info icon opens the definition from the spec.
-- **Branding.** The logo is the supplied Guardian CMS White.svg in `src/assets/`; the sidebar blue (matched by eye from the screenshot) is in `src/theme.ts`.
+- **Branding.** The primary blue (matched by eye from a Guardian screenshot) is in `src/theme.ts`. The side menu and logo were removed because the host CMS already shows them.
 
 ## Sites/EGMs tab
 
